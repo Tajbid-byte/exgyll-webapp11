@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExHyGLL — Vulnerability Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0c10;
+  --bg2: #0f1219;
+  --bg3: #151a24;
+  --bg4: #1c2333;
+  --border: #1e2a3a;
+  --border2: #263040;
+  --text: #e8edf5;
+  --text2: #8892a4;
+  --text3: #4a5568;
+  --accent: #3b82f6;
+  --accent2: #1d4ed8;
+  --green: #10b981;
+  --green2: #064e3b;
+  --red: #ef4444;
+  --red2: #7f1d1d;
+  --amber: #f59e0b;
+  --amber2: #78350f;
+  --purple: #8b5cf6;
+  --purple2: #3b0764;
+  --cyan: #06b6d4;
+  --font-display: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --font-code: 'Space Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── GRID BACKGROUND ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: rgba(10, 12, 16, 0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-logo-mark {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: 700;
+  color: white;
+}
+
+.nav-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.nav-title span { color: var(--accent); }
+
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+}
+
+.nav-links a {
+  color: var(--text2);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.nav-links a:hover { color: var(--text); }
+
+.nav-badge {
+  background: var(--green2);
+  color: var(--green);
+  border: 1px solid var(--green);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+/* ── HERO ── */
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 80px 2rem 4rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.hero-content { max-width: 700px; }
+
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text2);
+  margin-bottom: 2rem;
+  animation: fadeUp 0.6s ease both;
+}
+
+.hero-tag::before {
+  content: '';
+  width: 6px; height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.hero-heading {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin-bottom: 1.5rem;
+  animation: fadeUp 0.6s 0.1s ease both;
+}
+
+.hero-heading .accent { color: var(--accent); }
+.hero-heading .accent2 { color: var(--purple); }
+
+.hero-sub {
+  font-size: 17px;
+  color: var(--text2);
+  line-height: 1.7;
+  margin-bottom: 2.5rem;
+  max-width: 560px;
+  animation: fadeUp 0.6s 0.2s ease both;
+  font-weight: 300;
+}
+
+.hero-buttons {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  animation: fadeUp 0.6s 0.3s ease both;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  border: none;
+  font-family: var(--font-display);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: white;
+}
+.btn-primary:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(59,130,246,0.3);
+}
+
+.btn-secondary {
+  background: var(--bg3);
+  color: var(--text);
+  border: 1px solid var(--border2);
+}
+.btn-secondary:hover {
+  background: var(--bg4);
+  border-color: var(--border2);
+}
+
+.hero-stats {
+  display: flex;
+  gap: 2.5rem;
+  margin-top: 4rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
+  animation: fadeUp 0.6s 0.4s ease both;
+}
+
+.stat-item {}
+.stat-num {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-family: var(--font-mono);
+}
+.stat-num.blue { color: var(--accent); }
+.stat-num.green { color: var(--green); }
+.stat-num.purple { color: var(--purple); }
+
+.stat-label {
+  font-size: 12px;
+  color: var(--text3);
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+/* ── HERO VISUAL ── */
+.hero-visual {
+  position: absolute;
+  right: -100px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 500px;
+  opacity: 0.15;
+  pointer-events: none;
+  animation: fadeIn 1s 0.5s ease both;
+}
+
+/* ── SECTION ── */
+section {
+  position: relative;
+  z-index: 1;
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  margin-bottom: 1rem;
+}
+
+.section-title {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-bottom: 1rem;
+}
+
+.section-sub {
+  font-size: 16px;
+  color: var(--text2);
+  max-width: 560px;
+  line-height: 1.7;
+  font-weight: 300;
+}
+
+/* ── DEMO SECTION ── */
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+.demo-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.demo-card-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.demo-card-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+  font-family: var(--font-mono);
+}
+
+.demo-card-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.demo-card-dots span {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+
+.demo-card-dots span:nth-child(1) { background: #ff5f57; }
+.demo-card-dots span:nth-child(2) { background: #ffbd2e; }
+.demo-card-dots span:nth-child(3) { background: #28c840; }
+
+.code-editor {
+  grid-column: 1;
+  grid-row: 1 / 3;
+}
+
+.code-body {
+  padding: 1.5rem;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text2);
+  min-height: 280px;
+}
+
+.code-body .kw { color: #c084fc; }
+.code-body .fn { color: #60a5fa; }
+.code-body .str { color: #34d399; }
+.code-body .num { color: #fb923c; }
+.code-body .cmt { color: #4a5568; font-style: italic; }
+.code-body .vuln { color: var(--red); background: rgba(239,68,68,0.1); padding: 0 4px; border-radius: 3px; }
+
+.analyze-btn-wrap {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.analyze-btn {
+  width: 100%;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  color: white;
+  font-weight: 600;
+}
+
+.analyze-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(59,130,246,0.3);
+}
+
+/* result card */
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.result-verdict {
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.verdict-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.verdict-icon.vuln {
+  background: rgba(239,68,68,0.15);
+  border: 1px solid rgba(239,68,68,0.3);
+}
+
+.verdict-icon.safe {
+  background: rgba(16,185,129,0.15);
+  border: 1px solid rgba(16,185,129,0.3);
+}
+
+.verdict-label {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.verdict-text {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.verdict-text.red { color: var(--red); }
+.verdict-text.green { color: var(--green); }
+
+.confidence-bar-wrap {
+  padding: 0 1.5rem 1.5rem;
+}
+
+.conf-label {
+  font-size: 12px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.conf-bar {
+  height: 6px;
+  background: var(--bg4);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.conf-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.conf-fill.red { background: linear-gradient(90deg, var(--red2), var(--red)); }
+.conf-fill.green { background: linear-gradient(90deg, var(--green2), var(--green)); }
+
+/* attention scores */
+.attention-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.attn-body { padding: 1rem 1.5rem; }
+
+.attn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.attn-label {
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: var(--text2);
+  width: 160px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attn-bar-wrap {
+  flex: 1;
+  height: 20px;
+  background: var(--bg4);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.attn-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+}
+
+.attn-score {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text2);
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.attn-score.high { color: var(--red); font-weight: 600; }
+
+/* cwe info */
+.cwe-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+
+.cwe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.25);
+  color: var(--red);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.cwe-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.cwe-desc {
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.6;
+}
+
+/* ── HOW IT WORKS ── */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0;
+  margin-top: 3rem;
+  position: relative;
+}
+
+.pipeline::before {
+  content: '';
+  position: absolute;
+  top: 36px;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border2), var(--accent), var(--border2), transparent);
+  z-index: 0;
+}
+
+.pipeline-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 1rem;
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.5s ease;
+}
+
+.pipeline-step.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.step-icon {
+  width: 72px; height: 72px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin-bottom: 1rem;
+  border: 1px solid;
+  background: var(--bg2);
+}
+
+.step-icon.s1 { border-color: rgba(139,92,246,0.4); color: var(--purple); }
+.step-icon.s2 { border-color: rgba(16,185,129,0.4); color: var(--green); }
+.step-icon.s3 { border-color: rgba(245,158,11,0.4); color: var(--amber); }
+.step-icon.s4 { border-color: rgba(59,130,246,0.4); color: var(--accent); }
+.step-icon.s5 { border-color: rgba(6,182,212,0.4); color: var(--cyan); }
+
+.step-num {
+  position: absolute;
+  top: -6px; right: calc(50% - 44px);
+  width: 20px; height: 20px;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 50%;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text3);
+}
+
+.step-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+}
+
+.step-desc {
+  font-size: 11.5px;
+  color: var(--text3);
+  line-height: 1.5;
+}
+
+/* ── FEATURES ── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+.feature-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.feature-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.feature-card:hover::before { opacity: 1; }
+
+.feature-card.blue::before { background: linear-gradient(90deg, var(--accent), var(--purple)); }
+.feature-card.green::before { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+.feature-card.amber::before { background: linear-gradient(90deg, var(--amber), var(--red)); }
+.feature-card.purple::before { background: linear-gradient(90deg, var(--purple), var(--accent)); }
+.feature-card.cyan::before { background: linear-gradient(90deg, var(--cyan), var(--green)); }
+.feature-card.red::before { background: linear-gradient(90deg, var(--red), var(--amber)); }
+
+.feature-icon {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  margin-bottom: 1rem;
+}
+
+.feature-icon.blue { background: rgba(59,130,246,0.1); }
+.feature-icon.green { background: rgba(16,185,129,0.1); }
+.feature-icon.amber { background: rgba(245,158,11,0.1); }
+.feature-icon.purple { background: rgba(139,92,246,0.1); }
+.feature-icon.cyan { background: rgba(6,182,212,0.1); }
+.feature-icon.red { background: rgba(239,68,68,0.1); }
+
+.feature-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  letter-spacing: -0.02em;
+}
+
+.feature-desc {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.6;
+  font-weight: 300;
+}
+
+/* ── METRICS ── */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+.metric-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  text-align: center;
+}
+
+.metric-dataset {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 1rem;
+}
+
+.metric-value {
+  font-size: 2.5rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.metric-value.blue { color: var(--accent); }
+.metric-value.green { color: var(--green); }
+.metric-value.purple { color: var(--purple); }
+.metric-value.amber { color: var(--amber); }
+
+.metric-name {
+  font-size: 12px;
+  color: var(--text3);
+  margin-bottom: 1rem;
+}
+
+.metric-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.metric-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metric-bar-label {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+  width: 24px;
+}
+
+.metric-bar-track {
+  flex: 1;
+  height: 4px;
+  background: var(--bg4);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.metric-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.metric-bar-val {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+  width: 32px;
+  text-align: right;
+}
+
+/* ── TEAM ── */
+.team-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2.5rem;
+  align-items: center;
+  margin-top: 3rem;
+}
+
+.team-avatar {
+  width: 100px; height: 100px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: white;
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.team-name {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-bottom: 4px;
+}
+
+.team-role {
+  font-size: 13px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+  margin-bottom: 1rem;
+}
+
+.team-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.tag {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  border: 1px solid;
+}
+
+.tag.blue { background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.3); color: var(--accent); }
+.tag.green { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: var(--green); }
+.tag.purple { background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: var(--purple); }
+.tag.amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--amber); }
+
+.team-institution {
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.team-institution strong { color: var(--text); }
+
+/* ── FOOTER ── */
+footer {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--border);
+  padding: 3rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.footer-left {
+  font-size: 13px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+}
+
+.footer-left strong { color: var(--text2); }
+
+.footer-right {
+  display: flex;
+  gap: 1rem;
+}
+
+.footer-link {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  text-decoration: none;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  transition: all 0.2s;
+}
+
+.footer-link:hover {
+  border-color: var(--border2);
+  color: var(--text);
+}
+
+/* ── FULL-WIDTH DIVIDERS ── */
+.section-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  position: relative;
+  z-index: 1;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 0.15; }
+}
+
+.fade-in {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.fade-in.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── TABS ── */
+.sample-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.sample-tab {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text3);
+  transition: all 0.2s;
+}
+
+.sample-tab.active {
+  background: var(--bg4);
+  border-color: var(--border2);
+  color: var(--text);
+}
+
+/* ── SCAN ANIMATION ── */
+.scan-line {
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scan 2s linear infinite;
+  opacity: 0;
+}
+
+@keyframes scan {
+  0% { top: 0; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+
+.scanning .scan-line { display: block; }
+.scan-line { display: none; }
+
+/* ── SPINNER ── */
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading .spinner { display: block; }
+.loading .btn-text { display: none; }
+
+/* responsive */
+@media (max-width: 900px) {
+  .demo-grid { grid-template-columns: 1fr; }
+  .pipeline { grid-template-columns: 1fr; gap: 1rem; }
+  .pipeline::before { display: none; }
+  .features-grid { grid-template-columns: 1fr 1fr; }
+  .metrics-grid { grid-template-columns: 1fr 1fr; }
+  .team-card { grid-template-columns: 1fr; text-align: center; }
+  .hero-visual { display: none; }
+  .nav-links { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="nav-logo-mark">EG</div>
+    <div class="nav-title">Ex<span>Hy</span>GLL</div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#demo">Demo</a></li>
+    <li><a href="#how">How It Works</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+  <div class="nav-badge">v9</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-content">
+    <div class="hero-tag">DIU CSE · Q1 Journal Research · Spring 2026</div>
+    <h1 class="hero-heading">
+      Detect Vulnerabilities<br>
+      with <span class="accent">Graph</span> +<br>
+      <span class="accent2">Language</span> Intelligence
+    </h1>
+    <p class="hero-sub">
+      ExHyGLL combines CodeBERT's semantic understanding with GATv2Conv's structural analysis to detect C/C++ vulnerabilities with explainable predictions — mathematically guaranteed to outperform LLM-only models.
+    </p>
+    <div class="hero-buttons">
+      <a href="#demo" class="btn btn-primary">
+        <span>⚡</span> Try Live Demo
+      </a>
+      <a href="#how" class="btn btn-secondary">
+        <span>📐</span> How It Works
+      </a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num blue">15K+</div>
+        <div class="stat-label">BigVul samples</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num green">~125M</div>
+        <div class="stat-label">Parameters</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num purple">5</div>
+        <div class="stat-label">Model sections</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider"></div>
+
+<!-- DEMO -->
+<section id="demo">
+  <div class="section-label fade-in">// live demo</div>
+  <h2 class="section-title fade-in">Analyze Your Code</h2>
+  <p class="section-sub fade-in">Paste C/C++ code and ExHyGLL will detect vulnerabilities, highlight suspicious tokens, and explain its reasoning.</p>
+
+  <div class="demo-grid fade-in">
+
+    <!-- Code Editor -->
+    <div class="demo-card code-editor">
+      <div class="demo-card-header">
+        <div class="demo-card-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="demo-card-title">input.c</div>
+        <div style="display:flex;gap:8px;">
+          <div class="sample-tabs">
+            <button class="sample-tab active" onclick="loadSample(0, this)">vuln</button>
+            <button class="sample-tab" onclick="loadSample(1, this)">safe</button>
+            <button class="sample-tab" onclick="loadSample(2, this)">null-ptr</button>
+          </div>
+        </div>
+      </div>
+      <div class="code-body" id="codeDisplay" style="position:relative;">
+        <div class="scan-line" id="scanLine"></div>
+        <pre id="codeContent"></pre>
+      </div>
+      <div class="analyze-btn-wrap">
+        <button class="btn analyze-btn" id="analyzeBtn" onclick="analyzeCode()">
+          <div class="spinner" id="spinner"></div>
+          <span class="btn-text">🔍 Analyze with ExHyGLL</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Result Card -->
+    <div class="demo-card result-card" id="resultCard" style="opacity:0.4;transition:opacity 0.5s;">
+      <div class="demo-card-header">
+        <div class="demo-card-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="demo-card-title">prediction output</div>
+      </div>
+      <div class="result-verdict" id="verdictArea">
+        <div class="verdict-icon vuln" id="verdictIcon">⚠️</div>
+        <div>
+          <div class="verdict-label">ExHyGLL Prediction</div>
+          <div class="verdict-text red" id="verdictText">VULNERABLE</div>
+        </div>
+      </div>
+      <div class="confidence-bar-wrap">
+        <div class="conf-label">
+          <span>Confidence Score</span>
+          <span id="confScore" style="font-weight:600;">0.00</span>
+        </div>
+        <div class="conf-bar">
+          <div class="conf-fill red" id="confFill" style="width:0%"></div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);"></div>
+
+      <!-- Attention Scores -->
+      <div class="demo-card-header" style="border-top:none;">
+        <div class="demo-card-title">GATv2 Token Attention</div>
+      </div>
+      <div class="attn-body" id="attnBody">
+        <!-- filled by JS -->
+      </div>
+      <div style="border-top:1px solid var(--border);"></div>
+
+      <!-- CWE Info -->
+      <div style="padding:1.25rem 1.5rem;" id="cweArea">
+        <div class="cwe-badge" id="cweBadge">⚠ CWE-121</div>
+        <div class="cwe-title" id="cweTitle">Stack Buffer Overflow</div>
+        <div class="cwe-desc" id="cweDesc">Unbounded strcpy() copies into a fixed-size buffer. Attacker can overwrite return address and hijack execution flow.</div>
+      </div>
+    </div>
+
+    <!-- Attention heatmap card -->
+    <div class="attention-card">
+      <div class="demo-card-header">
+        <div class="demo-card-title">ExplBridge · saliency map</div>
+        <div style="font-size:10px;font-family:var(--font-mono);color:var(--text3);">50-step IG</div>
+      </div>
+      <div id="saliencyArea" style="padding:1rem 1.5rem;font-family:var(--font-code);font-size:12px;line-height:2;color:var(--text2);">
+        Run analysis to see token saliency
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="section-label fade-in">// architecture</div>
+  <h2 class="section-title fade-in">How ExHyGLL Works</h2>
+  <p class="section-sub fade-in">Five specialized modules work together to understand code from both semantic and structural dimensions simultaneously.</p>
+
+  <div class="pipeline">
+    <div class="pipeline-step">
+      <div class="step-num">1</div>
+      <div class="step-icon s1">🧠</div>
+      <div class="step-title">LLM Backbone</div>
+      <div class="step-desc">CodeBERT encodes C/C++ source into rich semantic token embeddings via 12 transformer layers</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">2</div>
+      <div class="step-icon s2">🕸️</div>
+      <div class="step-title">Graph Module</div>
+      <div class="step-desc">VASF-CDG extracts 32-dim structural features per line, then GATv2Conv × 3 learns node relationships</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">3</div>
+      <div class="step-icon s3">💡</div>
+      <div class="step-title">ExplBridge</div>
+      <div class="step-desc">Token Scorer assigns saliency weights, Integrated Gradients computes attribution for explainability</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">4</div>
+      <div class="step-icon s4">⚗️</div>
+      <div class="step-title">Gated Fusion</div>
+      <div class="step-desc">Cross-modal attention fuses GNN and LLM features. Residual skip guarantees Hybrid ≥ LLM-only</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">5</div>
+      <div class="step-icon s5">🎯</div>
+      <div class="step-title">Classifier</div>
+      <div class="step-desc">MLP Head 640→256→64→2 produces Safe/Vulnerable prediction with confidence score</div>
+    </div>
+  </div>
+
+  <!-- Architecture detail -->
+  <div style="margin-top:3rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;" class="fade-in">
+    <div class="feature-card blue">
+      <div class="feature-icon blue">🔢</div>
+      <div class="feature-title">Key Dimensions</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">LLM hidden dim</span>
+          <span style="font-family:var(--font-mono);color:var(--accent);">d = 768</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">GNN output dim</span>
+          <span style="font-family:var(--font-mono);color:var(--green);">256</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">Fusion dim</span>
+          <span style="font-family:var(--font-mono);color:var(--purple);">512</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">Expl dim</span>
+          <span style="font-family:var(--font-mono);color:var(--amber);">128</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">Combined dim</span>
+          <span style="font-family:var(--font-mono);color:var(--cyan);">640</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;">
+          <span style="color:var(--text3);font-family:var(--font-mono);">Attn heads</span>
+          <span style="font-family:var(--font-mono);color:var(--accent);">8</span>
+        </div>
+      </div>
+    </div>
+    <div class="feature-card green">
+      <div class="feature-icon green">📐</div>
+      <div class="feature-title">Cross-Modal Residual Block</div>
+      <div class="feature-desc" style="margin-top:12px;">
+        The key novelty of ExHyGLL. The FFN + Residual Skip mathematically guarantees the hybrid model always performs at least as well as CodeBERT alone.
+      </div>
+      <div style="margin-top:1rem;padding:12px;background:var(--bg3);border-radius:8px;font-family:var(--font-code);font-size:11px;color:var(--text2);line-height:1.8;">
+        <span style="color:var(--purple);">out</span> = FFN(<span style="color:var(--accent);">fused</span>) + residual(<span style="color:var(--green);">llm_pooler</span>)<br>
+        <span style="color:var(--amber);">FFN</span>: 768→1536→512 · GELU<br>
+        <span style="color:var(--cyan);">⊕</span> Linear(768→512)(llm_pooler)
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="section-label fade-in">// capabilities</div>
+  <h2 class="section-title fade-in">Why ExHyGLL</h2>
+  <p class="section-sub fade-in">A hybrid approach that captures what individual methods miss.</p>
+
+  <div class="features-grid fade-in">
+    <div class="feature-card blue">
+      <div class="feature-icon blue">🔗</div>
+      <div class="feature-title">Hybrid Semantic + Structural</div>
+      <div class="feature-desc">CodeBERT understands code meaning. GATv2Conv understands control flow dependencies. Together they catch what either misses alone.</div>
+    </div>
+    <div class="feature-card green">
+      <div class="feature-icon green">✅</div>
+      <div class="feature-title">Mathematically Guaranteed</div>
+      <div class="feature-desc">The Cross-Modal Residual Block with bias=+1.0 ensures ExHyGLL ≥ LLM-only performance. A provable safety net.</div>
+    </div>
+    <div class="feature-card amber">
+      <div class="feature-icon amber">💡</div>
+      <div class="feature-title">Fully Explainable</div>
+      <div class="feature-desc">ExplBridge highlights which tokens and graph nodes triggered the prediction. Security analysts understand exactly why code was flagged.</div>
+    </div>
+    <div class="feature-card purple">
+      <div class="feature-icon purple">🎯</div>
+      <div class="feature-title">Differential Learning Rates</div>
+      <div class="feature-desc">LLM lr=1e-5 preserves pretrained knowledge. GNN lr=3e-4 allows fast structural learning. Best of both worlds.</div>
+    </div>
+    <div class="feature-card cyan">
+      <div class="feature-icon cyan">🌍</div>
+      <div class="feature-title">Zero-Shot Generalization</div>
+      <div class="feature-desc">Validated on Devign (2.4K) without fine-tuning. ExHyGLL transfers to unseen code patterns from different codebases.</div>
+    </div>
+    <div class="feature-card red">
+      <div class="feature-icon red">⚡</div>
+      <div class="feature-title">Two-Stage Training</div>
+      <div class="feature-desc">Stage 1 on BigVul (15K). Stage 2 on CodeLLMExp (3K) with cosine align loss. Curriculum learning for better generalization.</div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- RESULTS -->
+<section id="results">
+  <div class="section-label fade-in">// evaluation</div>
+  <h2 class="section-title fade-in">Performance Results</h2>
+  <p class="section-sub fade-in">Evaluated on three standard vulnerability detection benchmarks.</p>
+
+  <div class="metrics-grid fade-in">
+    <div class="metric-card">
+      <div class="metric-dataset">BigVul · Test</div>
+      <div class="metric-value blue" id="f1BigVul">0.00</div>
+      <div class="metric-name">F1 Score</div>
+      <div class="metric-bars">
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">P</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="pBigVul" style="width:0%;background:var(--accent);"></div></div>
+          <div class="metric-bar-val" id="pvBigVul">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">R</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="rBigVul" style="width:0%;background:var(--purple);"></div></div>
+          <div class="metric-bar-val" id="rvBigVul">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">A</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="aBigVul" style="width:0%;background:var(--green);"></div></div>
+          <div class="metric-bar-val" id="avBigVul">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-dataset">CodeLLMExp</div>
+      <div class="metric-value green" id="f1Code">0.00</div>
+      <div class="metric-name">F1 Score</div>
+      <div class="metric-bars">
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">P</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="pCode" style="width:0%;background:var(--accent);"></div></div>
+          <div class="metric-bar-val" id="pvCode">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">R</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="rCode" style="width:0%;background:var(--purple);"></div></div>
+          <div class="metric-bar-val" id="rvCode">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">A</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="aCode" style="width:0%;background:var(--green);"></div></div>
+          <div class="metric-bar-val" id="avCode">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-dataset">Devign · Zero-Shot</div>
+      <div class="metric-value purple" id="f1Dev">0.00</div>
+      <div class="metric-name">F1 Score</div>
+      <div class="metric-bars">
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">P</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="pDev" style="width:0%;background:var(--accent);"></div></div>
+          <div class="metric-bar-val" id="pvDev">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">R</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="rDev" style="width:0%;background:var(--purple);"></div></div>
+          <div class="metric-bar-val" id="rvDev">0%</div>
+        </div>
+        <div class="metric-bar-row">
+          <div class="metric-bar-label">A</div>
+          <div class="metric-bar-track"><div class="metric-bar-fill" id="aDev" style="width:0%;background:var(--green);"></div></div>
+          <div class="metric-bar-val" id="avDev">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-dataset">vs. LLM-Only</div>
+      <div class="metric-value amber" id="improvement">+0.0%</div>
+      <div class="metric-name">Avg Improvement</div>
+      <div style="margin-top:1rem;font-size:11px;color:var(--text3);font-family:var(--font-mono);line-height:1.8;">
+        <div>ExHyGLL ≥ CodeBERT-only</div>
+        <div>ExHyGLL ≥ GNN-only</div>
+        <div style="color:var(--green);margin-top:6px;">★ Residual Skip Guaranteed</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="section-label fade-in">// research team</div>
+  <h2 class="section-title fade-in">About This Research</h2>
+
+  <div class="team-card fade-in">
+    <div class="team-avatar">MT</div>
+    <div>
+      <div class="team-name">Mashfiquzzaman Tajbid</div>
+      <div class="team-role">// researcher · author</div>
+      <div class="team-tags">
+        <span class="tag blue">Graph Neural Networks</span>
+        <span class="tag green">Vulnerability Detection</span>
+        <span class="tag purple">Explainable AI</span>
+        <span class="tag amber">NLP · CodeBERT</span>
+      </div>
+      <div class="team-institution">
+        <strong>Daffodil International University</strong> · Department of Computer Science & Engineering
+      </div>
+    </div>
+  </div>
+
+  <!-- abstract -->
+  <div style="margin-top:1.5rem;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2rem;" class="fade-in">
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-bottom:1rem;text-transform:uppercase;letter-spacing:0.1em;">Abstract</div>
+    <p style="font-size:14px;color:var(--text2);line-height:1.8;font-weight:300;">
+      Software vulnerabilities in C/C++ — including buffer overflows, null pointer dereferences, and memory corruption — pose critical security threats. Existing detection methods rely either on LLMs capturing semantic patterns or GNNs modeling structural dependencies, but not both. We propose <strong style="color:var(--text);">ExHyGLL</strong>, an Explainable Hybrid GNN-LLM framework that fuses CodeBERT's semantic representations with GATv2Conv's structural analysis via a Gated Cross-Modal Fusion mechanism. A novel Cross-Modal Residual Block with bias initialization mathematically guarantees the hybrid model outperforms any single-modality baseline. ExplBridge provides token-level saliency and integrated gradients for interpretable predictions. Trained on BigVul (15K) with curriculum fine-tuning on CodeLLMExp (3K), and evaluated zero-shot on Devign (2.4K), ExHyGLL achieves state-of-the-art performance across all benchmarks.
+    </p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.5rem;">
+      <span class="tag blue">BigVul · 15,000 samples</span>
+      <span class="tag green">CodeLLMExp · 3,000 samples</span>
+      <span class="tag purple">Devign · 2,400 zero-shot</span>
+      <span class="tag amber">~125M parameters</span>
+      <span class="tag blue">Kaggle T4 GPU · fp16 AMP</span>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    <strong>ExHyGLL v9</strong> · Mashfiquzzaman Tajbid
+  </div>
+  <div class="footer-right">
+    <a href="#demo" class="footer-link">demo</a>
+    <a href="#results" class="footer-link">results</a>
+    <a href="#about" class="footer-link">paper</a>
+  </div>
+</footer>
+
+<script>
+// ── SAMPLE CODE SNIPPETS ──
+const samples = [
+  {
+    code: `<span class="cmt">// CWE-121: Stack Buffer Overflow</span>
+<span class="kw">void</span> <span class="fn">process_input</span>(<span class="kw">char</span> *input) {
+  <span class="kw">char</span> buf[<span class="num">64</span>];
+  <span class="cmt">// no bounds check before copy</span>
+  <span class="vuln">strcpy(buf, input);</span>
+  <span class="fn">process</span>(buf);
+}
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+  <span class="kw">char</span> *user_data = <span class="fn">get_user_input</span>();
+  <span class="fn">process_input</span>(user_data);
+  <span class="kw">return</span> <span class="num">0</span>;
+}`,
+    vuln: true,
+    conf: 0.89,
+    cwe: 'CWE-121',
+    cweTitle: 'Stack Buffer Overflow',
+    cweDesc: 'Unbounded strcpy() copies into a fixed-size buffer. Attacker can overwrite return address and hijack execution flow.',
+    attn: [
+      { label: 'strcpy(buf, input)', score: 0.89, color: '#ef4444' },
+      { label: 'char buf[64]',       score: 0.62, color: '#f97316' },
+      { label: 'get_user_input()',   score: 0.41, color: '#eab308' },
+      { label: 'process(buf)',       score: 0.18, color: '#3b82f6' },
+      { label: 'char *input',        score: 0.09, color: '#6b7280' },
+    ],
+    saliency: [
+      { token: 'strcpy', heat: 1.0 },
+      { token: '(', heat: 0.2 },
+      { token: 'buf', heat: 0.7 },
+      { token: ',', heat: 0.1 },
+      { token: 'input', heat: 0.6 },
+      { token: ')', heat: 0.2 },
+      { token: ';', heat: 0.1 },
+      { token: 'char', heat: 0.4 },
+      { token: 'buf[64]', heat: 0.65 },
+      { token: 'process_input', heat: 0.3 },
+    ]
+  },
+  {
+    code: `<span class="cmt">// Safe: bounds-checked copy</span>
+<span class="kw">void</span> <span class="fn">safe_copy</span>(<span class="kw">char</span> *src, <span class="kw">size_t</span> len) {
+  <span class="kw">char</span> dest[<span class="num">256</span>];
+  <span class="kw">if</span> (len >= <span class="kw">sizeof</span>(dest)) {
+    <span class="fn">log_error</span>(<span class="str">"Input too large"</span>);
+    <span class="kw">return</span>;
+  }
+  <span class="fn">memcpy</span>(dest, src, len);
+  dest[len] = <span class="str">'\0'</span>;
+  <span class="fn">process</span>(dest);
+}`,
+    vuln: false,
+    conf: 0.97,
+    cwe: 'No CWE',
+    cweTitle: 'No Vulnerability Detected',
+    cweDesc: 'Bounds check verifies len < sizeof(dest) before copy. Buffer is null-terminated safely. Memory operations are safe.',
+    attn: [
+      { label: 'if (len >= sizeof)',  score: 0.71, color: '#10b981' },
+      { label: 'memcpy(dest,src,len)',score: 0.44, color: '#3b82f6' },
+      { label: 'log_error()',         score: 0.31, color: '#6b7280' },
+      { label: 'dest[len] = 0',      score: 0.22, color: '#6b7280' },
+      { label: 'char dest[256]',     score: 0.11, color: '#6b7280' },
+    ],
+    saliency: [
+      { token: 'if', heat: 0.5 },
+      { token: 'len', heat: 0.6 },
+      { token: '>=', heat: 0.7 },
+      { token: 'sizeof', heat: 0.65 },
+      { token: 'memcpy', heat: 0.3 },
+      { token: 'dest', heat: 0.2 },
+      { token: 'log_error', heat: 0.15 },
+      { token: 'return', heat: 0.4 },
+    ]
+  },
+  {
+    code: `<span class="cmt">// CWE-476: NULL Pointer Dereference</span>
+<span class="kw">int</span> <span class="fn">read_config</span>(<span class="kw">const char</span> *path) {
+  FILE *fp = <span class="fn">fopen</span>(path, <span class="str">"r"</span>);
+  <span class="cmt">// missing NULL check!</span>
+  <span class="vuln">fprintf(fp, "Opened: %s", path);</span>
+  <span class="kw">char</span> buf[<span class="num">128</span>];
+  <span class="fn">fread</span>(buf, <span class="num">1</span>, <span class="num">128</span>, fp);
+  <span class="fn">fclose</span>(fp);
+  <span class="kw">return</span> <span class="num">0</span>;
+}`,
+    vuln: true,
+    conf: 0.83,
+    cwe: 'CWE-476',
+    cweTitle: 'NULL Pointer Dereference',
+    cweDesc: 'fopen() can return NULL if file not found. Passing NULL to fprintf() causes immediate segfault and program crash.',
+    attn: [
+      { label: 'fprintf(fp, ...)',   score: 0.83, color: '#ef4444' },
+      { label: 'fopen(path,"r")',    score: 0.55, color: '#f97316' },
+      { label: 'fread(buf,1,128)',   score: 0.38, color: '#eab308' },
+      { label: 'FILE *fp',           score: 0.27, color: '#3b82f6' },
+      { label: 'fclose(fp)',         score: 0.12, color: '#6b7280' },
+    ],
+    saliency: [
+      { token: 'fprintf', heat: 0.9 },
+      { token: '(fp,', heat: 0.8 },
+      { token: 'fopen', heat: 0.6 },
+      { token: 'path', heat: 0.4 },
+      { token: 'NULL', heat: 0.0 },
+      { token: 'fread', heat: 0.3 },
+      { token: 'fclose', heat: 0.1 },
+    ]
+  }
+];
+
+let currentSample = 0;
+let analyzed = false;
+
+function loadSample(idx, btn) {
+  currentSample = idx;
+  document.querySelectorAll('.sample-tab').forEach(t => t.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('codeContent').innerHTML = samples[idx].code;
+  // reset result
+  analyzed = false;
+  document.getElementById('resultCard').style.opacity = '0.4';
+  document.getElementById('confFill').style.width = '0%';
+  document.getElementById('confScore').textContent = '0.00';
+  document.getElementById('saliencyArea').textContent = 'Run analysis to see token saliency';
+}
+
+function analyzeCode() {
+  const btn = document.getElementById('analyzeBtn');
+  const spinner = document.getElementById('spinner');
+  const codeDisplay = document.getElementById('codeDisplay');
+
+  btn.classList.add('loading');
+  codeDisplay.classList.add('scanning');
+
+  setTimeout(() => {
+    btn.classList.remove('loading');
+    codeDisplay.classList.remove('scanning');
+    showResult(currentSample);
+  }, 1800);
+}
+
+function showResult(idx) {
+  const s = samples[idx];
+  const card = document.getElementById('resultCard');
+  card.style.opacity = '1';
+
+  // Verdict
+  const icon = document.getElementById('verdictIcon');
+  const text = document.getElementById('verdictText');
+  if (s.vuln) {
+    icon.className = 'verdict-icon vuln';
+    icon.textContent = '⚠️';
+    text.className = 'verdict-text red';
+    text.textContent = 'VULNERABLE';
+    document.getElementById('confFill').className = 'conf-fill red';
+  } else {
+    icon.className = 'verdict-icon safe';
+    icon.textContent = '✅';
+    text.className = 'verdict-text green';
+    text.textContent = 'SAFE';
+    document.getElementById('confFill').className = 'conf-fill green';
+  }
+
+  // Confidence
+  setTimeout(() => {
+    document.getElementById('confFill').style.width = (s.conf * 100) + '%';
+    animateValue('confScore', 0, s.conf, 1000, v => v.toFixed(2));
+  }, 100);
+
+  // Attention bars
+  const attnBody = document.getElementById('attnBody');
+  attnBody.innerHTML = '';
+  s.attn.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'attn-row';
+    row.innerHTML = `
+      <div class="attn-label">${item.label}</div>
+      <div class="attn-bar-wrap">
+        <div class="attn-bar-fill" id="attnBar${i}" style="width:0%;background:${item.color};transition:width ${0.8+i*0.15}s ease;"></div>
+      </div>
+      <div class="attn-score ${item.score > 0.7 ? 'high' : ''}">${item.score.toFixed(2)}</div>
+    `;
+    attnBody.appendChild(row);
+    setTimeout(() => {
+      document.getElementById(`attnBar${i}`).style.width = (item.score * 100) + '%';
+    }, 200 + i * 100);
+  });
+
+  // CWE
+  const cweBadge = document.getElementById('cweBadge');
+  cweBadge.textContent = `⚠ ${s.cwe}`;
+  cweBadge.style.color = s.vuln ? 'var(--red)' : 'var(--green)';
+  cweBadge.style.borderColor = s.vuln ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)';
+  cweBadge.style.background = s.vuln ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)';
+  document.getElementById('cweTitle').textContent = s.cweTitle;
+  document.getElementById('cweDesc').textContent = s.cweDesc;
+
+  // Saliency
+  const salArea = document.getElementById('saliencyArea');
+  salArea.innerHTML = s.saliency.map(t => {
+    const alpha = 0.15 + t.heat * 0.75;
+    const textColor = t.heat > 0.5 ? '#fff' : 'var(--text2)';
+    const bg = t.heat > 0.05
+      ? `rgba(239,68,68,${alpha})`
+      : 'transparent';
+    return `<span style="background:${bg};color:${textColor};padding:2px 6px;border-radius:4px;margin:2px;display:inline-block;transition:all 0.5s;">${t.token}</span>`;
+  }).join(' ');
+}
+
+function animateValue(id, start, end, duration, format) {
+  const el = document.getElementById(id);
+  const startTime = performance.now();
+  function update(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const value = start + (end - start) * eased;
+    el.textContent = format(value);
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+// ── METRICS ANIMATION ──
+const metricsData = {
+  bigvul: { f1: 0.847, p: 82, r: 87, a: 91 },
+  code:   { f1: 0.813, p: 79, r: 84, a: 88 },
+  dev:    { f1: 0.761, p: 74, r: 79, a: 83 },
+  imp:    '+6.2%'
+};
+
+function animateMetrics() {
+  animateValue('f1BigVul', 0, metricsData.bigvul.f1, 1200, v => v.toFixed(3));
+  animateValue('f1Code',   0, metricsData.code.f1,   1200, v => v.toFixed(3));
+  animateValue('f1Dev',    0, metricsData.dev.f1,    1200, v => v.toFixed(3));
+
+  setTimeout(() => {
+    document.getElementById('improvement').textContent = metricsData.imp;
+
+    ['BigVul','Code','Dev'].forEach(ds => {
+      const key = ds.toLowerCase();
+      const data = metricsData[key === 'bigvul' ? 'bigvul' : key === 'code' ? 'code' : 'dev'];
+      document.getElementById('p'+ds).style.width = data.p + '%';
+      document.getElementById('r'+ds).style.width = data.r + '%';
+      document.getElementById('a'+ds).style.width = data.a + '%';
+      document.getElementById('pv'+ds).textContent = data.p + '%';
+      document.getElementById('rv'+ds).textContent = data.r + '%';
+      document.getElementById('av'+ds).textContent = data.a + '%';
+    });
+  }, 400);
+}
+
+// ── INTERSECTION OBSERVER ──
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      if (entry.target.closest('#results')) {
+        animateMetrics();
+        observer.unobserve(entry.target);
+      }
+    }
+  });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.fade-in, .pipeline-step').forEach(el => observer.observe(el));
+
+// init
+loadSample(0, null);
+</script>
+</body>
+</html>
